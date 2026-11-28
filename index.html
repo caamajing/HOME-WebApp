@@ -27,6 +27,7 @@ h2{font:600 15px "Songti SC","Noto Serif SC",serif;margin:16px 16px 8px;color:va
 .it{background:var(--card);border-left:4px solid var(--ac);border-radius:6px;padding:10px 12px}
 .it b{font-size:16px}.it small{color:var(--mute)}.it .r{float:right;color:var(--ac2);font-weight:600}
 .it.done{opacity:.5}.it.sp{border-left-width:8px;padding:14px}.it.on{outline:2px solid var(--ac)}
+.it.td{border-left-color:var(--ac2)}
 .empty{color:var(--mute);text-align:center;padding:40px 16px}
 .warn{margin:8px 16px;padding:8px 12px;background:var(--card);border-left:4px solid var(--ac2);font-size:13px}
 .sum{margin:0 16px 10px;padding:10px 12px;background:var(--card);border-radius:6px;display:flex;justify-content:space-between;font-size:14px}
@@ -124,6 +125,8 @@ if(/生日|生辰|寿宴|寿辰/.test(t))return '生日';
 if(/纪念|周年|结婚|金婚|银婚/.test(t))return '纪念日';
 if(/节|除夕|元旦|七夕|中秋|端午|清明|元宵|重阳|圣诞|国庆/.test(t))return '节日';
 return '待办'}
+function todoAsDate(x){return{id:x.id,title:x.title,cat:'待办',date:x.due?{c:'S',s:x.due}:null,rep:'仅一次',space:x.space,note:x.note,fromTodo:1}}
+function editT(id){tab='todo';render();openF(id)}
 function cdTxt(cd){if(!cd)return '';return cd.c==='L'?'农历'+lfull(cd):cd.s||''}
 function when(n){return n.days===0?'今天':n.days<0?'已过'+(-n.days)+'天':n.days+' 天后'}
 function evs(){var a=[];D.dates.forEach(function(x){a.push({t:x.title,sp:x.space,cd:x.date,rep:x.rep||'每年'})});
@@ -146,7 +149,9 @@ var sub=document.getElementById('subchips');
 if(tab==='dates'){sub.style.display='flex';sub.innerHTML=['全部'].concat(CATS).map(function(k){return '<button class="chip'+(k===dcat?' on':'')+'" onclick="dcat=\''+k+'\';reEx();render()">'+k+'</button>'}).join('')}
 else{sub.style.display='none';sub.innerHTML=''}
 var L=D[tab].filter(function(x){return inSp(x,cur)}),s='';
-if(tab==='dates'){L=L.concat(D.people.filter(function(p){return p.bday&&(p.bday.s||p.bday.m)&&inSp(p,cur)}).map(function(p){return{v:1,id:p.id,title:p.name+' 生日',cat:'生日',date:p.bday,rep:'每年',space:p.space}}));if(dcat!=='全部')L=L.filter(function(x){return catOf(x)===dcat});L.forEach(function(x){x.n=nextOf(x.date,x.rep||'每年')||{days:9999}});L.sort(function(a,b){return a.n.days-b.n.days});
+if(tab==='dates'){L=L.concat(D.people.filter(function(p){return p.bday&&(p.bday.s||p.bday.m)&&inSp(p,cur)}).map(function(p){return{v:1,id:p.id,title:p.name+' 生日',cat:'生日',date:p.bday,rep:'每年',space:p.space}}));if(dcat!=='全部')L=L.filter(function(x){return catOf(x)===dcat});
+if(dcat==='待办')L=L.concat(D.todo.filter(function(t0){return(!t0.st||t0.st==='待办')&&inSp(t0,cur)}).map(todoAsDate));
+L.forEach(function(x){x.n=(x.fromTodo?nextOf(x.date,'仅一次'):nextOf(x.date,x.rep||'每年'))||{days:9999}});L.sort(function(a,b){return a.n.days-b.n.days});
 s='<div class="fest"><button class="btn" onclick="fest()">导入常见节日</button></div>';
 if(!FM)s+='<div class="warn">当前浏览器不支持农历换算，请改用手机自带浏览器、Safari 或 Chrome 打开。</div>'}
 if(tab==='book'){L.sort(function(a,b){return (b.date||'')<(a.date||'')?-1:1});var m=iso(today()).slice(0,7),i=0,o=0;L.forEach(function(x){if((x.date||'').slice(0,7)===m){if(x.type==='收入')i+=+x.amt||0;else o+=+x.amt||0}});
@@ -155,7 +160,7 @@ if(tab==='gift'){L.sort(function(a,b){return (b.date||'')<(a.date||'')?-1:1});va
 if(tab==='todo')L.sort(function(a,b){return (a.st==='已完成')-(b.st==='已完成')});
 if(tab==='people')L.sort(function(a,b){return a.name<b.name?-1:1});
 document.getElementById('sum').innerHTML=s;
-document.getElementById('list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">'+(tab==='dates'&&dcat!=='全部'?'「'+dcat+'」下还没有日期，可切换上方标签或点右下角 + 添加':'这里还没有内容，点右下角 + 添加')+'</div>'}
+document.getElementById('list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">'+(tab==='dates'&&dcat==='待办'?'「待办」下还没有内容，可在底部「事项」里添加待办，或点右下角 + 添加日期':tab==='dates'&&dcat!=='全部'?'「'+dcat+'」下还没有日期，可切换上方标签或点右下角 + 添加':'这里还没有内容，点右下角 + 添加')+'</div>'}
 function card(x){var h='',id=x.id;
 if(tab==='people'){var ph=x.phones||[],bd=x.bday&&cdTxt(x.bday)?esc(cdBoth(x.bday)):'';
 h='<b>'+esc(x.name)+'</b> <small>'+esc(x.rel)+'</small>';
@@ -169,11 +174,14 @@ if(x.idno)h+='<br><small>证件号 <span id="s'+id+'">••••••</span><
 D.dates.filter(function(d){return d.pid===x.id}).forEach(function(d){var n=nextOf(d.date,d.rep||'每年');h+='<br><small>'+esc(d.title)+' · '+esc(cdTxt(d.date))+(n&&n.days<9999?' · '+when(n):'')+'</small>'});
 if(x.note)h+='<br><small>'+esc(x.note)+'</small>';
 h+='<div style="text-align:right;margin-top:8px"><button class="btn" onclick="event.stopPropagation();openF(\''+id+'\')">修改</button></div>'}}
-if(tab==='dates'){var n=x.n;h='<span class="r">'+(n.days===9999?'—':when(n))+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(catOf(x))+' · '+esc(cdTxt(x.date))+(n.date?' · 下一次 '+iso(n.date)+(x.date&&x.date.c==='S'&&n.lunar?'（农历'+n.lunar+'）':''):'')+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');var pp=x.pid&&D.people.filter(function(q){return q.id===x.pid})[0];if(pp)h+='<br><small>关联：'+esc(pp.name)+'</small>';if(x.v)h+='<br><small>来自成员资料，点击进入成员</small>'}
+if(tab==='dates'){var n=x.n,mt;
+if(x.fromTodo)mt=esc(catOf(x))+' · '+(x.date&&x.date.s?'期限 '+esc(x.date.s):'无期限')+' · '+esc(x.space||'未分类')+' · 来自事项';
+else mt=esc(catOf(x))+' · '+esc(cdTxt(x.date))+(n.date?' · 下一次 '+iso(n.date)+(x.date&&x.date.c==='S'&&n.lunar?'（农历'+n.lunar+'）':''):'')+' · '+esc(x.space||'未分类');
+h='<span class="r">'+(n.days===9999?'—':when(n))+'</span><b>'+esc(x.title)+'</b><br><small>'+mt+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');var pp=x.pid&&D.people.filter(function(q){return q.id===x.pid})[0];if(pp)h+='<br><small>关联：'+esc(pp.name)+'</small>';if(x.v)h+='<br><small>来自成员资料，点击进入成员</small>'}
 if(tab==='todo')h='<b>'+(x.st==='已完成'?'✓ ':'')+esc(x.title)+'</b><br><small>'+esc(x.space||'未分类')+(x.due?' · 期限 '+esc(x.due):'')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
 if(tab==='book')h='<span class="r">'+(x.type==='收入'?'+':'-')+(+x.amt||0).toFixed(2)+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
 if(tab==='gift')h='<span class="r">'+(x.dir==='收到'?'收到':'送出')+(+x.amt?' ¥'+(+x.amt).toFixed(2):'')+'</span><b>'+esc(x.title||x.kind)+'</b><br><small>'+esc(x.who||'—')+(x.occ?' · '+esc(x.occ):'')+' · '+esc(x.kind)+' · '+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
-return '<div class="it'+(x.st==='已完成'?' done':'')+'" onclick="'+(x.v?'editP':tab==='people'?'tg':'openF')+'(\''+id+'\')">'+h+'</div>'}
+return '<div class="it'+(x.st==='已完成'?' done':'')+(x.fromTodo?' td':'')+'" onclick="'+(x.fromTodo?'editT':x.v?'editP':tab==='people'?'tg':'openF')+'(\''+id+'\')">'+h+'</div>'}
 var EX={};
 function reEx(){EX={}}
 function tg(id){EX[id]=!EX[id];render()}
