@@ -139,22 +139,35 @@ if(tab==='people')L.sort(function(a,b){return a.name<b.name?-1:1});
 document.getElementById('sum').innerHTML=s;
 document.getElementById('list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">这里还没有内容，点右下角 + 添加</div>'}
 function card(x){var h='',id=x.id;
-if(tab==='people'){h='<b>'+esc(x.name)+'</b> <small>'+esc(x.rel)+'</small><br><small>'+esc(x.space||'未分类')+(x.bday&&cdTxt(x.bday)?' · 生日 '+esc(cdBoth(x.bday)):'')+'</small>';
-(x.phones||[]).forEach(function(p){h+='<br><small>'+esc(p.l||'电话')+' <a href="tel:'+esc(p.v.replace(/[^\d+]/g,''))+'" onclick="event.stopPropagation()" style="color:var(--ac)">'+esc(p.v)+'</a></small>'});
+if(tab==='people'){var ph=x.phones||[],bd=x.bday&&cdTxt(x.bday)?esc(cdBoth(x.bday)):'';
+h='<b>'+esc(x.name)+'</b> <small>'+esc(x.rel)+'</small>';
+if(!EX[id]){if(bd)h+='<br><small>生日 '+bd+'</small>';
+if(ph[0])h+='<br><small>'+esc(ph[0].l||'电话')+' '+tel(ph[0].v)+(ph.length>1?'　等 '+ph.length+' 个':'')+'</small>'}
+else{h+='<br><small>'+esc(x.space||'未分类')+'</small>';
+if(bd)h+='<br><small>生日 '+bd+'</small>';
+ph.forEach(function(p){h+='<br><small>'+esc(p.l||'电话')+' '+tel(p.v)+'</small>'});
 (x.addrs||[]).forEach(function(p){h+='<br><small>'+esc(p.l||'地址')+'：'+esc(p.v)+'</small>'});
 if(x.idno)h+='<br><small>证件号 <span id="s'+id+'">••••••</span><a class="eye" onclick="event.stopPropagation();eye(\''+id+'\')">显示</a></small>';
 D.dates.filter(function(d){return d.pid===x.id}).forEach(function(d){var n=nextOf(d.date,d.rep||'每年');h+='<br><small>'+esc(d.title)+' · '+esc(cdTxt(d.date))+(n&&n.days<9999?' · '+when(n):'')+'</small>'});
-if(x.note)h+='<br><small>'+esc(x.note)+'</small>'}
+if(x.note)h+='<br><small>'+esc(x.note)+'</small>';
+h+='<div style="text-align:right;margin-top:8px"><button class="btn" onclick="event.stopPropagation();openF(\''+id+'\')">修改</button></div>'}}
 if(tab==='dates'){var n=x.n;h='<span class="r">'+(n.days===9999?'—':when(n))+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(cdTxt(x.date))+(n.date?' · 下一次 '+iso(n.date)+(x.date&&x.date.c==='S'&&n.lunar?'（农历'+n.lunar+'）':''):'')+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');var pp=x.pid&&D.people.filter(function(q){return q.id===x.pid})[0];if(pp)h+='<br><small>关联：'+esc(pp.name)+'</small>';if(x.v)h+='<br><small>来自成员资料，点击进入成员</small>'}
 if(tab==='todo')h='<b>'+(x.st==='已完成'?'✓ ':'')+esc(x.title)+'</b><br><small>'+esc(x.space||'未分类')+(x.due?' · 期限 '+esc(x.due):'')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
 if(tab==='book')h='<span class="r">'+(x.type==='收入'?'+':'-')+(+x.amt||0).toFixed(2)+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
 if(tab==='gift')h='<span class="r">'+(x.dir==='收到'?'收到':'送出')+(+x.amt?' ¥'+(+x.amt).toFixed(2):'')+'</span><b>'+esc(x.title||x.kind)+'</b><br><small>'+esc(x.who||'—')+(x.occ?' · '+esc(x.occ):'')+' · '+esc(x.kind)+' · '+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
-return '<div class="it'+(x.st==='已完成'?' done':'')+'" onclick="'+(x.v?'editP':'openF')+'(\''+id+'\')">'+h+'</div>'}
+return '<div class="it'+(x.st==='已完成'?' done':'')+'" onclick="'+(x.v?'editP':tab==='people'?'tg':'openF')+'(\''+id+'\')">'+h+'</div>'}
+var EX={};
+function tg(id){EX[id]=!EX[id];render()}
+function tel(v){return '<a href="tel:'+esc(String(v).replace(/[^\d+]/g,''))+'" onclick="event.stopPropagation()" style="color:var(--ac)">'+esc(v)+'</a>'}
+function cdSw(k){var g=function(s){return document.getElementById('f_'+k+'_'+s)},c=g('c').value,sv=g('s');
+if(c==='L'){if(sv.value){var l=lun(pd(sv.value));if(l){g('m').value=l.m;g('d').value=l.d;g('l').checked=l.l}}}
+else if(!sv.value){var n=nextOf({c:'L',m:+g('m').value,d:+g('d').value,l:g('l').checked},'每年');if(n&&n.date)sv.value=iso(n.date)}
+cdTog(k);cdPrev(k)}
 function eye(id){var x=D.people.filter(function(p){return p.id===id})[0],e=document.getElementById('s'+id);e.textContent=e.textContent==='••••••'?x.idno:'••••••'}
 function cdForm(k,v){v=v||{c:'S'};var mo='',dy='';
 for(var i=1;i<=12;i++)mo+='<option value="'+i+'"'+(v.m===i?' selected':'')+'>'+MN[i-1]+'月</option>';
 for(var j=1;j<=30;j++)dy+='<option value="'+j+'"'+(v.d===j?' selected':'')+'>'+DN[j-1]+'</option>';
-return '<div onchange="cdPrev(\''+k+'\')"><select id="f_'+k+'_c" onchange="cdTog(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
+return '<div onchange="cdPrev(\''+k+'\')"><select id="f_'+k+'_c" onchange="cdSw(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
 '<input id="f_'+k+'_s" type="date" value="'+esc(v.s||'')+'" style="margin-top:6px">'+
 '<div class="g" id="f_'+k+'_L"><select id="f_'+k+'_m">'+mo+'</select><select id="f_'+k+'_d">'+dy+'</select><label><input type="checkbox" id="f_'+k+'_l"'+(v.l?' checked':'')+'>闰月</label></div><div class="sub" id="f_'+k+'_p" style="margin-top:4px"></div></div>'}
 function cdTog(k){var L=document.getElementById('f_'+k+'_c').value==='L';document.getElementById('f_'+k+'_s').style.display=L?'none':'block';document.getElementById('f_'+k+'_L').style.display=L?'grid':'none'}
