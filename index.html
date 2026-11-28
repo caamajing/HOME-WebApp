@@ -43,12 +43,16 @@ nav button.on{color:var(--ac);font-weight:700}
 label{display:block;font-size:13px;color:var(--mute);margin:10px 0 3px}
 input,select,textarea{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);font:inherit;font-size:16px}
 textarea{min-height:70px}
-.g{display:flex;gap:6px;margin-top:6px}.g select{flex:1}.g label{display:flex;align-items:center;gap:4px;margin:0;white-space:nowrap;font-size:14px;color:var(--ink)}.g input[type=checkbox]{width:auto}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}.g select{min-width:0}.g label{grid-column:1/3;display:flex;align-items:center;gap:4px;margin:0;font-size:14px;color:var(--ink)}.g input[type=checkbox]{width:auto}
 .mr,.sr{display:flex;gap:6px;margin-top:6px}.mr input:first-child{flex:0 0 33%}.mr button,.sr button{border:0;background:none;color:var(--ac2);font-size:22px;padding:0 6px}
 .add{border:0;background:none;color:var(--ac);font-size:14px;padding:6px 0}
 .row{display:flex;gap:8px;margin-top:16px}.row .btn{flex:1;padding:10px;font-size:15px}
 .pri{background:var(--ac);color:#fff;border-color:var(--ac)}.del{color:var(--ac2)}
 a.eye{color:var(--ac);margin-left:6px;font-size:13px}
+.sheet{overflow-x:hidden}
+input[type=date]{display:block;min-width:0;max-width:100%;height:42px;-webkit-appearance:none;appearance:none;line-height:normal}
+.mods{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 10px}.mods label{display:flex;align-items:center;gap:4px;margin:0;font-size:14px;color:var(--ink)}.mods input{width:auto}
+.sr2{border-bottom:1px solid var(--line);padding-bottom:4px}
 </style></head><body>
 <header>
 <div class="top"><button class="burger" onclick="openD()" aria-label="菜单">☰</button><h1>家庭手账</h1></div>
@@ -62,15 +66,17 @@ a.eye{color:var(--ac);margin-left:6px;font-size:13px}
 <div id="dmask" onclick="closeD()"></div><aside id="drawer"></aside>
 <div class="mask" id="mask"><div class="sheet" id="sheet"></div></div>
 <script>
+var ALLM=['people','dates','todo','book','gift'];
 var OLD=['奶奶家·新街口','绿城·我和丈夫','枫和园·妈妈家','朋友及通用'];
 var MN=['正','二','三','四','五','六','七','八','九','十','冬','腊'];
 var DN=['初一','初二','初三','初四','初五','初六','初七','初八','初九','初十','十一','十二','十三','十四','十五','十六','十七','十八','十九','二十','廿一','廿二','廿三','廿四','廿五','廿六','廿七','廿八','廿九','三十'];
 var Y=['每年','仅一次'];
 var T={
 people:{n:'成员',f:[['name','姓名'],['rel','关系 (如 奶奶/妈妈/丈夫/朋友)'],['space','所属','sp'],['bday','生日','cd'],['phones','电话','multi',['标签 (常用/公司…)','号码','tel'],'电话'],['addrs','常用地址','multi',['标签 (家/公司…)','地址','text'],'地址'],['idno','证件号 (敏感，默认隐藏)'],['note','备注','ta']]},
-dates:{n:'日期',f:[['title','事项 (如 奶奶生日/结婚纪念日)'],['date','日期','cd'],['rep','重复 (农历日期默认每年)',Y],['space','所属','sp'],['note','备注','ta']]},
+dates:{n:'日期',f:[['title','事项 (如 奶奶生日/结婚纪念日)'],['date','日期','cd'],['rep','重复 (农历日期默认每年)',Y],['space','所属','sp'],['pid','关联成员 (可选，会显示在该成员名下)','mem'],['note','备注','ta']]},
 todo:{n:'事项',f:[['title','事项'],['space','所属','sp'],['due','期限','date'],['st','状态',['待办','已完成']],['note','详情','ta']]},
-book:{n:'账本',f:[['date','日期','date'],['type','类型',['支出','收入']],['amt','金额(元)','num'],['title','摘要 (如 进货-烟/水电)'],['space','所属','sp'],['note','备注','ta']]}};
+book:{n:'账本',f:[['date','日期','date'],['type','类型',['支出','收入']],['amt','金额(元)','num'],['title','摘要 (如 进货-烟/水电)'],['space','所属','sp'],['note','备注','ta']]},
+gift:{n:'往来',f:[['date','日期','date'],['dir','方向',['收到','送出']],['kind','类型',['红包/礼金','礼物','其他']],['who','对方 (可选成员，也可手填)','who'],['title','内容 (如 金手镯/喜糖)'],['amt','金额(元，可空)','num'],['occ','场合 (如 婚礼/生日/春节)'],['space','所属','sp'],['note','备注','ta']]}};
 var D=load(),tab='people',cur='全部',editing=null,LM=[],FM=null,dOpen=false;
 try{FM=new Intl.DateTimeFormat('en-u-ca-chinese',{month:'numeric',day:'numeric'});if(FM.resolvedOptions().calendar!=='chinese')FM=null}catch(e){FM=null}
 function lun(d){if(!FM)return null;var m,dd,p=FM.formatToParts(d);p.forEach(function(x){if(x.type==='month')m=x.value;if(x.type==='day')dd=x.value});return{m:parseInt(m),l:/bis/.test(m),d:parseInt(dd)}}
@@ -82,13 +88,16 @@ if(FM){var t0=today();for(var i=0;i<800;i++){var d0=addD(t0,i),o=lun(d0);o.date=
 function norm(d){d=d||{};for(var k in T)d[k]=d[k]||[];
 d.people.forEach(function(p){if(p.phone){p.phones=(p.phones||[]).concat([{l:'',v:p.phone}]);delete p.phone}});
 if(!Array.isArray(d.spaces)){var u=[];for(var k in T)d[k].forEach(function(x){if(x.space&&u.indexOf(x.space)<0)u.push(x.space)});
-var hit=OLD.some(function(s){return u.indexOf(s)>=0});
-d.spaces=hit?OLD.concat(u.filter(function(s){return OLD.indexOf(s)<0})):(u.length?u:['我的家','父母家','朋友'])}
+var hit=OLD.some(function(s){return u.indexOf(s)>=0}),nm=hit?OLD.concat(u.filter(function(s){return OLD.indexOf(s)<0})):u;
+d.spaces=nm.length?nm:[{n:'我的家',m:['people','dates','todo','book']},{n:'父母家',m:['people','dates','todo','gift']},{n:'朋友',m:['people','dates','gift']}]}
+d.spaces=d.spaces.map(function(s){return typeof s==='string'?{n:s,m:['people','dates','todo','book']}:s});
 return d}
 function load(){var d={};try{d=JSON.parse(localStorage.getItem('jiating')||'{}')||{}}catch(e){}var fresh=!Array.isArray(d.spaces);d=norm(d);if(fresh)try{localStorage.setItem('jiating',JSON.stringify(d))}catch(e){}return d}
 function inSp(x,s){return s==='全部'||(s==='未分类'?!x.space:x.space===s)}
 function hasUn(){for(var k in T)if(D[k].some(function(x){return !x.space}))return true;return false}
-function chipList(){var a=['全部'].concat(D.spaces);if(hasUn())a.push('未分类');return a}
+function chipList(){var a=['全部'].concat(D.spaces.map(function(s){return s.n}));if(hasUn())a.push('未分类');return a}
+function mods(s){if(!s||s==='全部'||s==='未分类')return ALLM;var o=D.spaces.filter(function(x){return x.n===s})[0];return o?ALLM.filter(function(k){return o.m.indexOf(k)>=0}):ALLM}
+function editP(id){tab='people';render();openF(id)}
 function save(){try{localStorage.setItem('jiating',JSON.stringify(D))}catch(e){alert('保存失败：浏览器禁用了本地存储。请换用普通(非无痕)模式打开。')}}
 function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 function pd(s){var p=s.split('-');return new Date(+p[0],p[1]-1,+p[2])}
@@ -111,59 +120,70 @@ function closeD(){dOpen=false;document.getElementById('drawer').classList.remove
 function pick(s){cur=s;closeD();render();window.scrollTo(0,0)}
 function renderD(){var e=evs().filter(function(x){return x.n.days>=0&&x.n.days<=90}).slice(0,6);
 var h='<h2>近期日期</h2><div class="list">'+(e.length?e.map(function(x){return '<div class="it"><span class="r">'+when(x.n)+'</span><b>'+esc(x.t)+'</b><br><small>'+iso(x.n.date)+(x.n.lunar?' · 农历'+x.n.lunar:'')+' · '+esc(x.sp||'未分类')+'</small></div>'}).join(''):'<div class="empty" style="padding:12px">90 天内没有日期</div>')+'</div>';
-h+='<h2>空间</h2><div class="list">'+chipList().map(function(s){var c=cnt(s==='全部'?null:s);return '<div class="it sp'+(s===cur?' on':'')+'" onclick="pick(\''+s+'\')"><b>'+s+'</b><br><small>成员 '+c.people+' · 日期 '+c.dates+' · 事项 '+c.todo+' · 账本 '+c.book+'</small></div>'}).join('')+'</div><div class="list" style="margin-top:12px"><button class="btn" onclick="openSp()">管理空间（添加 / 改名 / 删除）</button></div>';
+h+='<h2>空间</h2><div class="list">'+chipList().map(function(s){var c=cnt(s==='全部'?null:s);return '<div class="it sp'+(s===cur?' on':'')+'" onclick="pick(\''+s+'\')"><b>'+s+'</b><br><small>'+mods(s).map(function(k){return T[k].n+' '+c[k]}).join(' · ')+'</small></div>'}).join('')+'</div><div class="list" style="margin-top:12px"><button class="btn" onclick="openSp()">管理空间（添加 / 改名 / 删除）</button></div>';
 document.getElementById('drawer').innerHTML=h}
 function go(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
-document.getElementById('nav').innerHTML=Object.keys(T).map(function(k){return '<button class="'+(k===tab?'on':'')+'" onclick="go(\''+k+'\')">'+T[k].n+'</button>'}).join('');
+var ml=mods(cur);if(ml.indexOf(tab)<0)tab=ml[0]||'people';
+document.getElementById('nav').innerHTML=ml.map(function(k){return '<button class="'+(k===tab?'on':'')+'" onclick="go(\''+k+'\')">'+T[k].n+'</button>'}).join('');
 document.getElementById('chips').innerHTML=chipList().map(function(k){return '<button class="chip'+(k===cur?' on':'')+'" onclick="cur=\''+k+'\';render()">'+k+'</button>'}).join('');
 var L=D[tab].filter(function(x){return inSp(x,cur)}),s='';
-if(tab==='dates'){L.forEach(function(x){x.n=nextOf(x.date,x.rep||'每年')||{days:9999}});L.sort(function(a,b){return a.n.days-b.n.days});
+if(tab==='dates'){L=L.concat(D.people.filter(function(p){return p.bday&&(p.bday.s||p.bday.m)&&inSp(p,cur)}).map(function(p){return{v:1,id:p.id,title:p.name+' 生日',date:p.bday,rep:'每年',space:p.space}}));L.forEach(function(x){x.n=nextOf(x.date,x.rep||'每年')||{days:9999}});L.sort(function(a,b){return a.n.days-b.n.days});
 s='<div class="fest"><button class="btn" onclick="fest()">导入常见节日</button></div>';
 if(!FM)s+='<div class="warn">当前浏览器不支持农历换算，请改用手机自带浏览器、Safari 或 Chrome 打开。</div>'}
 if(tab==='book'){L.sort(function(a,b){return (b.date||'')<(a.date||'')?-1:1});var m=iso(today()).slice(0,7),i=0,o=0;L.forEach(function(x){if((x.date||'').slice(0,7)===m){if(x.type==='收入')i+=+x.amt||0;else o+=+x.amt||0}});
 s='<div class="sum"><span>本月收入 '+i.toFixed(2)+'</span><span>支出 '+o.toFixed(2)+'</span><b>结余 '+(i-o).toFixed(2)+'</b></div>'}
+if(tab==='gift'){L.sort(function(a,b){return (b.date||'')<(a.date||'')?-1:1});var ga=0,gb=0;L.forEach(function(x){if(x.dir==='收到')ga+=+x.amt||0;else gb+=+x.amt||0});s='<div class="sum"><span>收到 '+ga.toFixed(2)+'</span><span>送出 '+gb.toFixed(2)+'</span></div>'}
 if(tab==='todo')L.sort(function(a,b){return (a.st==='已完成')-(b.st==='已完成')});
 if(tab==='people')L.sort(function(a,b){return a.name<b.name?-1:1});
 document.getElementById('sum').innerHTML=s;
 document.getElementById('list').innerHTML=L.length?L.map(card).join(''):'<div class="empty">这里还没有内容，点右下角 + 添加</div>'}
 function card(x){var h='',id=x.id;
-if(tab==='people'){h='<b>'+esc(x.name)+'</b> <small>'+esc(x.rel)+'</small><br><small>'+esc(x.space||'未分类')+(x.bday&&cdTxt(x.bday)?' · 生日 '+esc(cdTxt(x.bday)):'')+'</small>';
+if(tab==='people'){h='<b>'+esc(x.name)+'</b> <small>'+esc(x.rel)+'</small><br><small>'+esc(x.space||'未分类')+(x.bday&&cdTxt(x.bday)?' · 生日 '+esc(cdBoth(x.bday)):'')+'</small>';
 (x.phones||[]).forEach(function(p){h+='<br><small>'+esc(p.l||'电话')+' <a href="tel:'+esc(p.v.replace(/[^\d+]/g,''))+'" onclick="event.stopPropagation()" style="color:var(--ac)">'+esc(p.v)+'</a></small>'});
 (x.addrs||[]).forEach(function(p){h+='<br><small>'+esc(p.l||'地址')+'：'+esc(p.v)+'</small>'});
 if(x.idno)h+='<br><small>证件号 <span id="s'+id+'">••••••</span><a class="eye" onclick="event.stopPropagation();eye(\''+id+'\')">显示</a></small>';
+D.dates.filter(function(d){return d.pid===x.id}).forEach(function(d){var n=nextOf(d.date,d.rep||'每年');h+='<br><small>'+esc(d.title)+' · '+esc(cdTxt(d.date))+(n&&n.days<9999?' · '+when(n):'')+'</small>'});
 if(x.note)h+='<br><small>'+esc(x.note)+'</small>'}
-if(tab==='dates'){var n=x.n;h='<span class="r">'+(n.days===9999?'—':when(n))+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(cdTxt(x.date))+(n.date?' · 下一次 '+iso(n.date)+(x.date&&x.date.c==='S'&&n.lunar?'（农历'+n.lunar+'）':''):'')+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'')}
+if(tab==='dates'){var n=x.n;h='<span class="r">'+(n.days===9999?'—':when(n))+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(cdTxt(x.date))+(n.date?' · 下一次 '+iso(n.date)+(x.date&&x.date.c==='S'&&n.lunar?'（农历'+n.lunar+'）':''):'')+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');var pp=x.pid&&D.people.filter(function(q){return q.id===x.pid})[0];if(pp)h+='<br><small>关联：'+esc(pp.name)+'</small>';if(x.v)h+='<br><small>来自成员资料，点击进入成员</small>'}
 if(tab==='todo')h='<b>'+(x.st==='已完成'?'✓ ':'')+esc(x.title)+'</b><br><small>'+esc(x.space||'未分类')+(x.due?' · 期限 '+esc(x.due):'')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
 if(tab==='book')h='<span class="r">'+(x.type==='收入'?'+':'-')+(+x.amt||0).toFixed(2)+'</span><b>'+esc(x.title)+'</b><br><small>'+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
-return '<div class="it'+(x.st==='已完成'?' done':'')+'" onclick="openF(\''+id+'\')">'+h+'</div>'}
+if(tab==='gift')h='<span class="r">'+(x.dir==='收到'?'收到':'送出')+(+x.amt?' ¥'+(+x.amt).toFixed(2):'')+'</span><b>'+esc(x.title||x.kind)+'</b><br><small>'+esc(x.who||'—')+(x.occ?' · '+esc(x.occ):'')+' · '+esc(x.kind)+' · '+esc(x.date)+' · '+esc(x.space||'未分类')+'</small>'+(x.note?'<br><small>'+esc(x.note)+'</small>':'');
+return '<div class="it'+(x.st==='已完成'?' done':'')+'" onclick="'+(x.v?'editP':'openF')+'(\''+id+'\')">'+h+'</div>'}
 function eye(id){var x=D.people.filter(function(p){return p.id===id})[0],e=document.getElementById('s'+id);e.textContent=e.textContent==='••••••'?x.idno:'••••••'}
 function cdForm(k,v){v=v||{c:'S'};var mo='',dy='';
 for(var i=1;i<=12;i++)mo+='<option value="'+i+'"'+(v.m===i?' selected':'')+'>'+MN[i-1]+'月</option>';
 for(var j=1;j<=30;j++)dy+='<option value="'+j+'"'+(v.d===j?' selected':'')+'>'+DN[j-1]+'</option>';
-return '<select id="f_'+k+'_c" onchange="cdTog(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
+return '<div onchange="cdPrev(\''+k+'\')"><select id="f_'+k+'_c" onchange="cdTog(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
 '<input id="f_'+k+'_s" type="date" value="'+esc(v.s||'')+'" style="margin-top:6px">'+
-'<div class="g" id="f_'+k+'_L"><select id="f_'+k+'_m">'+mo+'</select><select id="f_'+k+'_d">'+dy+'</select><label><input type="checkbox" id="f_'+k+'_l"'+(v.l?' checked':'')+'>闰月</label></div>'}
-function cdTog(k){var L=document.getElementById('f_'+k+'_c').value==='L';document.getElementById('f_'+k+'_s').style.display=L?'none':'block';document.getElementById('f_'+k+'_L').style.display=L?'flex':'none'}
+'<div class="g" id="f_'+k+'_L"><select id="f_'+k+'_m">'+mo+'</select><select id="f_'+k+'_d">'+dy+'</select><label><input type="checkbox" id="f_'+k+'_l"'+(v.l?' checked':'')+'>闰月</label></div><div class="sub" id="f_'+k+'_p" style="margin-top:4px"></div></div>'}
+function cdTog(k){var L=document.getElementById('f_'+k+'_c').value==='L';document.getElementById('f_'+k+'_s').style.display=L?'none':'block';document.getElementById('f_'+k+'_L').style.display=L?'grid':'none'}
 function cdGet(k){var c=document.getElementById('f_'+k+'_c').value;return c==='L'?{c:'L',m:+document.getElementById('f_'+k+'_m').value,d:+document.getElementById('f_'+k+'_d').value,l:document.getElementById('f_'+k+'_l').checked}:{c:'S',s:document.getElementById('f_'+k+'_s').value}}
+function cdBoth(cd){if(!cd)return '';if(cd.c==='L'){var n=nextOf(cd,'每年');return '农历'+lname(cd)+(n&&n.date?'（下次公历 '+iso(n.date)+'）':'')}var l=cd.s&&lun(pd(cd.s));return (cd.s||'')+(l?'（农历'+lname(l)+'）':'')}
+function cdPrev(k){var el=document.getElementById('f_'+k+'_p');if(!el)return;var c=cdGet(k),t='';
+if(c.c==='S'&&c.s){var l=lun(pd(c.s));if(l)t='对应农历：'+lname(l)}
+else if(c.c==='L'){var n=nextOf(c,'每年');if(n&&n.date)t='下次对应公历：'+iso(n.date)}
+el.textContent=t}
 function mrow(f,l,v){return '<div class="mr"><input placeholder="'+esc(f[3][0])+'" value="'+esc(l)+'"><input type="'+f[3][2]+'" placeholder="'+esc(f[3][1])+'" value="'+esc(v)+'"><button type="button" onclick="this.parentNode.remove()">×</button></div>'}
 function fld(k){return T[tab].f.filter(function(f){return f[0]===k})[0]}
 function addRow(k){document.getElementById('f_'+k).insertAdjacentHTML('beforeend',mrow(fld(k),'',''))}
 function mGet(k){return [].slice.call(document.querySelectorAll('#f_'+k+' .mr')).map(function(r){var i=r.querySelectorAll('input');return{l:i[0].value.trim(),v:i[1].value.trim()}}).filter(function(r){return r.v})}
-function openF(id){editing=id||null;var x=id?D[tab].filter(function(i){return i.id===id})[0]:{space:(cur!=='全部'&&cur!=='未分类')?cur:(D.spaces[0]||''),date:tab==='book'?iso(today()):''};
+function openF(id){editing=id||null;var x=id?D[tab].filter(function(i){return i.id===id})[0]:{space:(cur!=='全部'&&cur!=='未分类')?cur:((D.spaces.filter(function(s){return s.m.indexOf(tab)>=0})[0]||{}).n||''),date:(tab==='book'||tab==='gift')?iso(today()):''};
 var h='<b>'+(id?'编辑':'添加')+T[tab].n+'</b>';
 T[tab].f.forEach(function(f){var k=f[0],v=x[k]==null?'':x[k];h+='<label>'+f[1]+'</label>';
 if(f[2]==='cd')h+=cdForm(k,x[k]);
 else if(f[2]==='multi'){var rs=x[k]&&x[k].length?x[k]:[{l:'',v:''}];h+='<div id="f_'+k+'">'+rs.map(function(r){return mrow(f,r.l,r.v)}).join('')+'</div><button type="button" class="add" onclick="addRow(\''+k+'\')">＋ 再添加一个'+f[4]+'</button>'}
-else if(f[2]==='sp'){var ops=D.spaces.slice();if(v&&ops.indexOf(v)<0)ops.push(v);h+='<select id="f_'+k+'">'+ops.map(function(o){return '<option value="'+esc(o)+'"'+(o===v?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'<option value=""'+(v===''?' selected':'')+'>未分类</option></select>'}
+else if(f[2]==='mem'){h+='<select id="f_'+k+'"><option value="">无</option>'+D.people.map(function(q){return '<option value="'+esc(q.id)+'"'+(q.id===v?' selected':'')+'>'+esc(q.name)+'</option>'}).join('')+'</select>'}
+else if(f[2]==='who'){h+='<input id="f_'+k+'" list="dl_p" value="'+esc(v)+'"><datalist id="dl_p">'+D.people.map(function(q){return '<option value="'+esc(q.name)+'">'}).join('')+'</datalist>'}
+else if(f[2]==='sp'){var ops=D.spaces.filter(function(s){return s.m.indexOf(tab)>=0}).map(function(s){return s.n});if(v&&ops.indexOf(v)<0)ops.push(v);h+='<select id="f_'+k+'">'+ops.map(function(o){return '<option value="'+esc(o)+'"'+(o===v?' selected':'')+'>'+esc(o)+'</option>'}).join('')+'<option value=""'+(v===''?' selected':'')+'>未分类</option></select>'}
 else if(Array.isArray(f[2]))h+='<select id="f_'+k+'">'+f[2].map(function(o){return '<option'+(o===v?' selected':'')+'>'+o+'</option>'}).join('')+'</select>';
 else if(f[2]==='ta')h+='<textarea id="f_'+k+'">'+esc(v)+'</textarea>';
 else h+='<input id="f_'+k+'" type="'+(f[2]==='date'?'date':f[2]==='num'?'number':'text')+'"'+(f[2]==='num'?' step="0.01" inputmode="decimal"':'')+' value="'+esc(v)+'">'});
 h+='<div class="row"><button class="btn" onclick="closeF()">取消</button>'+(id?'<button class="btn del" onclick="del()">删除</button>':'')+'<button class="btn pri" onclick="saveF()">保存</button></div>';
-document.getElementById('sheet').innerHTML=h;T[tab].f.forEach(function(f){if(f[2]==='cd')cdTog(f[0])});document.getElementById('mask').classList.add('on')}
+document.getElementById('sheet').innerHTML=h;T[tab].f.forEach(function(f){if(f[2]==='cd'){cdTog(f[0]);cdPrev(f[0])}});document.getElementById('mask').classList.add('on')}
 function closeF(){document.getElementById('mask').classList.remove('on')}
 function saveF(){var o={};T[tab].f.forEach(function(f){var k=f[0];o[k]=f[2]==='cd'?cdGet(k):f[2]==='multi'?mGet(k):document.getElementById('f_'+k).value.trim()});
-if(!(o.name||o.title)){alert('请先填写名称/事项');return}
+if(!(o.name||o.title||o.who)){alert('请先填写名称/事项/对方');return}
 if(editing){var i=D[tab].findIndex(function(x){return x.id===editing});o.id=editing;D[tab][i]=o}else{o.id='i'+Date.now();D[tab].push(o)}
 save();closeF();render()}
 function del(){if(!confirm('确定删除这一条？'))return;D[tab]=D[tab].filter(function(x){return x.id!==editing});save();closeF();render()}
@@ -172,14 +192,20 @@ F.forEach(function(f){if(!D.dates.some(function(x){return x.title===f[0]})){D.da
 save();render();alert(n?'已添加 '+n+' 个节日（未分类，可自行改所属空间）':'节日已经都在了')}
 function exp(){var b=new Blob([JSON.stringify(D)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='家庭手账备份-'+iso(today())+'.json';a.click()}
 function imp(el){var f=el.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!confirm('导入将覆盖当前全部数据，继续？'))return;D=norm(d);save();render()}catch(e){alert('文件无法识别')}};r.readAsText(f);el.value=''}
-function srow(v,o){return '<div class="sr"><input value="'+esc(v)+'" data-o="'+esc(o)+'" placeholder="空间名称"><button type="button" onclick="this.parentNode.remove()">×</button></div>'}
-function openSp(){closeD();var h='<b>管理空间</b><div class="sub" style="margin-top:4px">改名会同步更新已有条目；删除空间后，其中的条目会变成“未分类”，不会丢失。</div><div id="sprows">'+D.spaces.map(function(s){return srow(s,s)}).join('')+'</div><button type="button" class="add" onclick="document.getElementById(\'sprows\').insertAdjacentHTML(\'beforeend\',srow(\'\',\'\'))">＋ 添加空间</button><div class="row"><button class="btn" onclick="closeF()">取消</button><button class="btn pri" onclick="saveSp()">保存</button></div>';
+var PRE={fam:['people','dates','todo','book'],kin:['people','dates','todo','gift'],fr:['people','dates','gift'],c:['people','dates']};
+function srow(n,o,m){return '<div class="sr2" data-o="'+esc(o)+'"><div class="sr"><input value="'+esc(n)+'" placeholder="空间名称"><button type="button" onclick="this.closest(\'.sr2\').remove()">×</button></div><div class="mods">'+ALLM.map(function(k){return '<label><input type="checkbox" value="'+k+'"'+(m.indexOf(k)>=0?' checked':'')+'>'+T[k].n+'</label>'}).join('')+'</div></div>'}
+function addSp(p){document.getElementById('sprows').insertAdjacentHTML('beforeend',srow('','',PRE[p]))}
+function openSp(){closeD();var h='<b>管理空间</b><div class="sub" style="margin-top:4px">每个空间可自由勾选要用的卡片。改名会同步已有条目；删除空间后其条目变为“未分类”，不会丢失。</div><div id="sprows">'+D.spaces.map(function(s){return srow(s.n,s.n,s.m)}).join('')+'</div><div class="sub" style="margin-top:10px">添加空间（先选一个起点，之后可再勾选）</div><div class="tool" style="flex-wrap:wrap"><button onclick="addSp(\'fam\')">照料家人(含账本)</button><button onclick="addSp(\'kin\')">家人亲友(含往来)</button><button onclick="addSp(\'fr\')">朋友(含往来)</button><button onclick="addSp(\'c\')">自定义</button></div><div class="row"><button class="btn" onclick="closeF()">取消</button><button class="btn pri" onclick="saveSp()">保存</button></div>';
 document.getElementById('sheet').innerHTML=h;document.getElementById('mask').classList.add('on')}
-function saveSp(){var rows=[].slice.call(document.querySelectorAll('#sprows .sr input')),names=[],map={};
-for(var i=0;i<rows.length;i++){var n=rows[i].value.trim();if(!n)continue;if(n==='全部'||n==='未分类'||names.indexOf(n)>=0){alert('空间名称不能重复，也不能叫“全部”或“未分类”');return}names.push(n);if(rows[i].dataset.o)map[rows[i].dataset.o]=n}
+function saveSp(){var rows=[].slice.call(document.querySelectorAll('#sprows .sr2')),out=[],map={},names=[];
+for(var i=0;i<rows.length;i++){var n=rows[i].querySelector('.sr input').value.trim();if(!n)continue;
+if(n==='全部'||n==='未分类'||names.indexOf(n)>=0){alert('空间名称不能重复，也不能叫“全部”或“未分类”');return}
+var m=ALLM.filter(function(k){return rows[i].querySelector('.mods input[value="'+k+'"]').checked});
+if(!m.length){alert('“'+n+'”至少要勾选一个卡片');return}
+names.push(n);out.push({n:n,m:m});if(rows[i].dataset.o)map[rows[i].dataset.o]=n}
 for(var k in T)D[k].forEach(function(x){if(x.space)x.space=map.hasOwnProperty(x.space)?map[x.space]:''});
 if(map.hasOwnProperty(cur))cur=map[cur];else if(cur!=='全部'&&cur!=='未分类')cur='全部';
-D.spaces=names;save();closeF();render()}
+D.spaces=out;save();closeF();render()}
 document.getElementById('mask').onclick=function(e){if(e.target===this)closeF()};
 var sx=0,sy=0,st=null;
 document.addEventListener('touchstart',function(e){var t=e.touches[0];sx=t.clientX;sy=t.clientY;st=e.target},{passive:true});
