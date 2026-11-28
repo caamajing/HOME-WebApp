@@ -78,9 +78,14 @@ todo:{n:'事项',f:[['title','事项'],['space','所属','sp'],['due','期限','
 book:{n:'账本',f:[['date','日期','date'],['type','类型',['支出','收入']],['amt','金额(元)','num'],['title','摘要 (如 进货-烟/水电)'],['space','所属','sp'],['note','备注','ta']]},
 gift:{n:'往来',f:[['date','日期','date'],['dir','方向',['收到','送出']],['kind','类型',['红包/礼金','礼物','其他']],['who','对方 (可选成员，也可手填)','who'],['title','内容 (如 金手镯/喜糖)'],['amt','金额(元，可空)','num'],['occ','场合 (如 婚礼/生日/春节)'],['space','所属','sp'],['note','备注','ta']]}};
 var D=load(),tab='people',cur='全部',editing=null,LM=[],FM=null,dOpen=false;
-try{FM=new Intl.DateTimeFormat('en-u-ca-chinese',{month:'numeric',day:'numeric'});if(FM.resolvedOptions().calendar!=='chinese')FM=null}catch(e){FM=null}
-function lun(d){if(!FM)return null;var m,dd,p=FM.formatToParts(d);p.forEach(function(x){if(x.type==='month')m=x.value;if(x.type==='day')dd=x.value});return{m:parseInt(m),l:/bis/.test(m),d:parseInt(dd)}}
+try{FM=new Intl.DateTimeFormat('en-u-ca-chinese',{year:'numeric',month:'numeric',day:'numeric'});if(FM.resolvedOptions().calendar!=='chinese')FM=null}catch(e){FM=null}
+function lun(d){if(!FM)return null;var m,dd,yy,p=FM.formatToParts(d);p.forEach(function(x){if(x.type==='month')m=x.value;if(x.type==='day')dd=x.value;if(x.type==='relatedYear')yy=parseInt(x.value)});return{y:yy,m:parseInt(m),l:/bis/.test(m),d:parseInt(dd)}}
 function lname(o){return o?(o.l?'闰':'')+MN[o.m-1]+'月'+DN[o.d-1]:''}
+function lfull(o){return o?(o.y?o.y+'年':'')+lname(o):''}
+var L2C={};
+function l2s(y,m,lp,d){var key=[y,m,!!lp,d].join();if(key in L2C)return L2C[key];var r=null;
+if(FM){for(var x=new Date(y,0,1),e=new Date(y+1,2,1);x<e;x=addD(x,1)){var o=lun(x);if(o.y===y&&o.m===m&&o.l===!!lp&&o.d===d){r=x;break}}if(!r&&d===30)r=l2s(y,m,lp,29)}
+return L2C[key]=r}
 function addD(d,n){return new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)}
 function iso(d){var m=d.getMonth()+1,x=d.getDate();return d.getFullYear()+'-'+(m<10?'0':'')+m+'-'+(x<10?'0':'')+x}
 function today(){var d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())}
@@ -109,7 +114,7 @@ return{days:Math.round((r.date-t)/864e5),date:r.date,lunar:lname(r)}}
 if(!cd.s)return null;var d=pd(cd.s),n=d;
 if(rep==='每年'){n=new Date(t.getFullYear(),d.getMonth(),d.getDate());if(n<t)n=new Date(t.getFullYear()+1,d.getMonth(),d.getDate())}
 return{days:Math.round((n-t)/864e5),date:n,lunar:lname(lun(n))}}
-function cdTxt(cd){if(!cd)return '';return cd.c==='L'?'农历'+lname({m:cd.m,l:cd.l,d:cd.d}):cd.s||''}
+function cdTxt(cd){if(!cd)return '';return cd.c==='L'?'农历'+lfull(cd):cd.s||''}
 function when(n){return n.days===0?'今天':n.days<0?'已过'+(-n.days)+'天':n.days+' 天后'}
 function evs(){var a=[];D.dates.forEach(function(x){a.push({t:x.title,sp:x.space,cd:x.date,rep:x.rep||'每年'})});
 D.people.forEach(function(x){if(x.bday&&(x.bday.s||x.bday.m))a.push({t:x.name+' 生日',sp:x.space,cd:x.bday,rep:'每年'})});
@@ -160,22 +165,23 @@ var EX={};
 function tg(id){EX[id]=!EX[id];render()}
 function tel(v){return '<a href="tel:'+esc(String(v).replace(/[^\d+]/g,''))+'" onclick="event.stopPropagation()" style="color:var(--ac)">'+esc(v)+'</a>'}
 function cdSw(k){var g=function(s){return document.getElementById('f_'+k+'_'+s)},c=g('c').value,sv=g('s');
-if(c==='L'){if(sv.value){var l=lun(pd(sv.value));if(l){g('m').value=l.m;g('d').value=l.d;g('l').checked=l.l}}}
-else if(!sv.value){var n=nextOf({c:'L',m:+g('m').value,d:+g('d').value,l:g('l').checked},'每年');if(n&&n.date)sv.value=iso(n.date)}
+if(c==='L'){if(sv.value){var l=lun(pd(sv.value));if(l){g('y').value=l.y;g('m').value=l.m;g('d').value=l.d;g('l').checked=l.l}}}
+else{var o={c:'L',y:+g('y').value||0,m:+g('m').value,d:+g('d').value,l:g('l').checked},ex=o.y?l2s(o.y,o.m,o.l,o.d):null;
+if(ex)sv.value=iso(ex);else if(!sv.value){var n=nextOf(o,'每年');if(n&&n.date)sv.value=iso(n.date)}}
 cdTog(k);cdPrev(k)}
 function eye(id){var x=D.people.filter(function(p){return p.id===id})[0],e=document.getElementById('s'+id);e.textContent=e.textContent==='••••••'?x.idno:'••••••'}
 function cdForm(k,v){v=v||{c:'S'};var mo='',dy='';
 for(var i=1;i<=12;i++)mo+='<option value="'+i+'"'+(v.m===i?' selected':'')+'>'+MN[i-1]+'月</option>';
 for(var j=1;j<=30;j++)dy+='<option value="'+j+'"'+(v.d===j?' selected':'')+'>'+DN[j-1]+'</option>';
-return '<div onchange="cdPrev(\''+k+'\')"><select id="f_'+k+'_c" onchange="cdSw(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
+return '<div onchange="cdPrev(\''+k+'\')" oninput="cdPrev(\''+k+'\')"><select id="f_'+k+'_c" onchange="cdSw(\''+k+'\')"><option value="S"'+(v.c==='S'?' selected':'')+'>公历</option><option value="L"'+(v.c==='L'?' selected':'')+'>农历</option></select>'+
 '<input id="f_'+k+'_s" type="date" value="'+esc(v.s||'')+'" style="margin-top:6px">'+
-'<div class="g" id="f_'+k+'_L"><select id="f_'+k+'_m">'+mo+'</select><select id="f_'+k+'_d">'+dy+'</select><label><input type="checkbox" id="f_'+k+'_l"'+(v.l?' checked':'')+'>闰月</label></div><div class="sub" id="f_'+k+'_p" style="margin-top:4px"></div></div>'}
+'<div class="g" id="f_'+k+'_L"><input id="f_'+k+'_y" type="number" inputmode="numeric" placeholder="农历年份 (如 1990，可空)" value="'+(v.y||'')+'" style="grid-column:1/3"><select id="f_'+k+'_m">'+mo+'</select><select id="f_'+k+'_d">'+dy+'</select><label><input type="checkbox" id="f_'+k+'_l"'+(v.l?' checked':'')+'>闰月</label></div><div class="sub" id="f_'+k+'_p" style="margin-top:4px"></div></div>'}
 function cdTog(k){var L=document.getElementById('f_'+k+'_c').value==='L';document.getElementById('f_'+k+'_s').style.display=L?'none':'block';document.getElementById('f_'+k+'_L').style.display=L?'grid':'none'}
-function cdGet(k){var c=document.getElementById('f_'+k+'_c').value;return c==='L'?{c:'L',m:+document.getElementById('f_'+k+'_m').value,d:+document.getElementById('f_'+k+'_d').value,l:document.getElementById('f_'+k+'_l').checked}:{c:'S',s:document.getElementById('f_'+k+'_s').value}}
-function cdBoth(cd){if(!cd)return '';if(cd.c==='L'){var n=nextOf(cd,'每年');return '农历'+lname(cd)+(n&&n.date?'（下次公历 '+iso(n.date)+'）':'')}var l=cd.s&&lun(pd(cd.s));return (cd.s||'')+(l?'（农历'+lname(l)+'）':'')}
+function cdGet(k){var c=document.getElementById('f_'+k+'_c').value;return c==='L'?{c:'L',y:(+document.getElementById('f_'+k+'_y').value||0),m:+document.getElementById('f_'+k+'_m').value,d:+document.getElementById('f_'+k+'_d').value,l:document.getElementById('f_'+k+'_l').checked}:{c:'S',s:document.getElementById('f_'+k+'_s').value}}
+function cdBoth(cd){if(!cd)return '';if(cd.c==='L'){var ex=cd.y?l2s(cd.y,cd.m,cd.l,cd.d):null;if(ex)return '农历'+lfull(cd)+'（公历 '+iso(ex)+'）';var n=nextOf(cd,'每年');return '农历'+lfull(cd)+(n&&n.date?'（下次公历 '+iso(n.date)+'）':'')}var l=cd.s&&lun(pd(cd.s));return (cd.s||'')+(l?'（农历'+lfull(l)+'）':'')}
 function cdPrev(k){var el=document.getElementById('f_'+k+'_p');if(!el)return;var c=cdGet(k),t='';
-if(c.c==='S'&&c.s){var l=lun(pd(c.s));if(l)t='对应农历：'+lname(l)}
-else if(c.c==='L'){var n=nextOf(c,'每年');if(n&&n.date)t='下次对应公历：'+iso(n.date)}
+if(c.c==='S'&&c.s){var l=lun(pd(c.s));if(l)t='对应农历：'+lfull(l)}
+else if(c.c==='L'){var ex=c.y?l2s(c.y,c.m,c.l,c.d):null;if(ex)t='对应公历：'+iso(ex);else if(c.y)t='该农历年没有这一天，请检查月、日或闰月';else{var n=nextOf(c,'每年');if(n&&n.date)t='下次对应公历：'+iso(n.date)}}
 el.textContent=t}
 function mrow(f,l,v){return '<div class="mr"><input placeholder="'+esc(f[3][0])+'" value="'+esc(l)+'"><input type="'+f[3][2]+'" placeholder="'+esc(f[3][1])+'" value="'+esc(v)+'"><button type="button" onclick="this.parentNode.remove()">×</button></div>'}
 function fld(k){return T[tab].f.filter(function(f){return f[0]===k})[0]}
